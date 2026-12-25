@@ -320,6 +320,7 @@ body { font-family: var(--font); background: var(--blue); color: var(--w); font-
       <div class="sb-eyebrow">Section: Financials</div>
       <div class="sb-title">Budget Ops</div>
       <div class="sb-sub" id="d-period-sub">Jul 2026 · Active</div>
+      <button class="icon-btn" style="margin:6px 0 0 -5px" onclick="signOut()">Sign out</button>
     </div>
     <div id="sb-period">
       <div class="year-row">
@@ -433,7 +434,7 @@ body { font-family: var(--font); background: var(--blue); color: var(--w); font-
   <div id="mob">
     <div id="mob-period">
       <div class="mob-yr-row">
-        <span class="mob-yr-lbl">Budget Ops</span>
+        <span class="mob-yr-lbl">Budget Ops <button class="icon-btn" onclick="signOut()">Sign out</button></span>
         <div class="mob-yr-ctrl">
           <button class="year-btn" onclick="chYear(-1)">‹</button>
           <span class="mob-yr-val" id="m-yr">2026</span>
@@ -504,6 +505,18 @@ body { font-family: var(--font); background: var(--blue); color: var(--w); font-
   </div>
 </div>
 
+<!-- SIGN IN -->
+<div id="login" style="display:none;position:fixed;inset:0;background:var(--darker);z-index:500;align-items:center;justify-content:center;padding:16px;">
+  <form id="login-form" onsubmit="submitLogin(event)" style="background:var(--dark);border:1px solid var(--b2);border-radius:var(--r);padding:20px;width:100%;max-width:340px;">
+    <div id="login-title" style="font-size:16px;font-weight:800;margin-bottom:14px">Sign in to your budget</div>
+    <div id="login-email-row" style="margin-bottom:10px"><label class="lbl" for="login-email" style="margin-bottom:3px;display:block">Email</label><input class="fi" id="login-email" type="email" autocomplete="username" style="font-size:16px;padding:9px"></div>
+    <div style="margin-bottom:10px"><label class="lbl" for="login-pass" style="margin-bottom:3px;display:block">Password</label><input class="fi" id="login-pass" type="password" autocomplete="current-password" style="font-size:16px;padding:9px"></div>
+    <div id="login-msg" role="status" style="font-size:12px;line-height:1.5;color:var(--yel);min-height:18px;margin-bottom:10px"></div>
+    <button class="btn btn-w" id="login-btn" type="submit" style="width:100%;padding:11px">Sign in</button>
+    <button class="icon-btn" id="login-forgot" type="button" onclick="forgotPassword()" style="margin-top:12px;padding:6px 0">Forgot password?</button>
+  </form>
+</div>
+
 <!-- GOAL MODAL -->
 <div id="gmodal" style="display:none;position:fixed;inset:0;background:rgba(0,10,100,0.88);backdrop-filter:blur(8px);z-index:300;align-items:center;justify-content:center;padding:16px;">
   <div style="background:var(--dark);border:1px solid var(--b2);border-radius:var(--r);padding:20px;width:100%;max-width:340px;position:relative;">
@@ -559,10 +572,15 @@ let S={
 let editingSubId=null;
 let subSortKey='due';
 
-const fmt=n=>'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
+const fmt=n=>(n<=-0.005?'-':'')+'$'+Math.abs(n).toFixed(2).replace(/\B(?=(\d{3})+(?!\d))/g,',');
 const barC=p=>p>=85?'#ff4d4d':p>=65?'#ffaa00':'#00e87a';
 const curK=()=>MS[S.mo]+'-'+S.yr;
 const el=id=>document.getElementById(id);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const isMob=()=>matchMedia('(max-width: 768px)').matches;
+// The entry form is drawn in both the desktop and phone lists, so the same id exists twice.
+// fld() returns the one that is actually on screen.
+const fld=id=>[...document.querySelectorAll('#'+id)].find(e=>e.offsetParent!==null)||el(id);
 const set=(id,v)=>{const e=el(id);if(e)e.textContent=v;};
 const txnsK=k=>S.txns[k]||[];
 
@@ -583,8 +601,14 @@ function ccBal(k){
   return{bal,avl,pend};
 }
 
-function chYear(d){S.yr+=d;render();}
-function setMo(m){S.mo=m;editingId=null;render();}
+// Entries created by "+ Add" but never filled in
+const isBlank=x=>!x.name&&!x.amount;
+function dropBlanks(){
+  Object.keys(S.txns).forEach(k=>{S.txns[k]=S.txns[k].filter(t=>!isBlank(t));});
+  S.subs=(S.subs||[]).filter(s=>!isBlank(s)||s.id===editingSubId);
+}
+function chYear(d){S.yr+=d;editingId=null;dropBlanks();render();}
+function setMo(m){S.mo=m;editingId=null;dropBlanks();render();}
 function setSort(k){if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1;}render();}
 
 function sortTxns(arr){
@@ -635,14 +659,15 @@ function render(){
   rCC();rWallets();rSubs();rGoals();rTxns();rTicker();
 }
 
+// Card figures as shown: numbers typed in by hand win over calculated ones
+function ccShown(k){
+  const c=ccBal(k), m=(S.manualCC&&S.manualCC[k])||{};
+  return {bal:m.bal??c.bal, avl:m.avl??c.avl, pend:m.pend??c.pend};
+}
 function rCC(){
-  const k=curK();
-  const {bal:calcBal, avl:calcAvl, pend:calcPend}=ccBal(k);
-  const m=(S.manualCC&&S.manualCC[k])||{};
-  const bal = m.bal!=null ? m.bal : calcBal;
-  const avl = m.avl!=null ? m.avl : calcAvl;
-  const pend = m.pend!=null ? m.pend : calcPend;
+  const {bal,avl,pend}=ccShown(curK());
   const lim = S.ccLimit;
+  ['d-lim-in','m-lim-in'].forEach(id=>{const e=el(id);if(e&&e!==document.activeElement)e.value=lim;});
   const pct=Math.min(100,(bal/lim)*100), col=barC(pct);
   set('d-cs-lim',fmt(lim));set('d-cs-bal',fmt(bal));set('d-cs-avl',fmt(avl));set('d-cs-pend',fmt(pend));
   set('d-bar-lbl',fmt(lim)+' limit');
@@ -680,7 +705,7 @@ function rWallets(){
   }
   const mr=el('m-wallet-row');
   if(mr){
-    const chips=ws.map(w=>`<div class="mob-w-chip" onclick="mobEditWallet('${w.id}')"><div class="mob-w-name">${w.name}</div><div class="mob-w-amt">${fmt(w.amount)}</div></div>`).join('');
+    const chips=ws.map(w=>`<div class="mob-w-chip" onclick="mobEditWallet('${w.id}')"><div class="mob-w-name">${esc(w.name)}</div><div class="mob-w-amt">${fmt(w.amount)}</div></div>`).join('');
     const tot=ws.length?`<div class="mob-w-total"><div class="mob-w-total-lbl">Total</div><div class="mob-w-total-amt">${fmt(total)}</div></div>`:'';
     mr.innerHTML=`<button class="btn btn-xs" style="flex-shrink:0" onclick="addWallet()">+ Wallet</button>${chips}${tot}`;
   }
@@ -688,14 +713,14 @@ function rWallets(){
 function deskWallet(w){
   if(editingWalletId===w.id){
     return`<div class="wallet-row" style="flex-wrap:wrap;gap:5px">
-      <input class="wallet-name-input" id="wn-${w.id}" value="${w.name}" placeholder="Name" onkeydown="if(event.key==='Enter')saveWallet('${w.id}')" style="border-bottom:1px solid var(--b2);padding-bottom:1px">
+      <input class="wallet-name-input" id="wn-${w.id}" value="${esc(w.name)}" placeholder="Name" onkeydown="if(event.key==='Enter')saveWallet('${w.id}')" style="border-bottom:1px solid var(--b2);padding-bottom:1px">
       <input class="wallet-amt-input" id="wa-${w.id}" type="number" value="${w.amount||''}" step="0.01" placeholder="0.00" onkeydown="if(event.key==='Enter')saveWallet('${w.id}')" style="border-bottom:1px solid var(--gbdr);padding-bottom:1px">
       <button class="btn btn-g btn-xs" onclick="saveWallet('${w.id}')">Save</button>
       <button class="icon-btn del" onclick="removeWallet('${w.id}')">✕</button>
     </div>`;
   }
   return`<div class="wallet-row" onclick="startWalletEdit('${w.id}')">
-    <span class="wallet-name">${w.name}</span>
+    <span class="wallet-name">${esc(w.name)}</span>
     <span class="wallet-amt">${fmt(w.amount)}</span>
     <button class="icon-btn del" onclick="event.stopPropagation();removeWallet('${w.id}')">✕</button>
   </div>`;
@@ -704,21 +729,28 @@ function startWalletEdit(id){editingWalletId=id;rWallets();setTimeout(()=>{const
 function saveWallet(id){
   const w=S.wallets.find(w=>w.id===id);
   if(w){const n=el('wn-'+id),a=el('wa-'+id);if(n)w.name=n.value.trim()||w.name;if(a)w.amount=parseFloat(a.value)||0;}
-  editingWalletId=null;rWallets();
+  editingWalletId=null;rWallets();rTicker();queueSave();
 }
 function mobEditWallet(id){
   const w=S.wallets.find(w=>w.id===id);if(!w)return;
   const name=prompt('Wallet name:',w.name);if(name!==null&&name.trim())w.name=name.trim();
   const amt=prompt('Amount ($):',w.amount.toFixed(2));if(amt!==null&&!isNaN(parseFloat(amt)))w.amount=parseFloat(amt);
-  rWallets();
+  rWallets();rTicker();queueSave();
 }
 function addWallet(){
+  if(isMob()){ // the inline wallet editor only exists on desktop
+    const name=prompt('Wallet name:','');if(!name||!name.trim())return;
+    const amt=prompt('Amount ($):','0.00');
+    S.wallets.push({id:'w'+Date.now(),name:name.trim(),amount:parseFloat(amt)||0});
+    rWallets();rTicker();queueSave();return;
+  }
   S.wallets.push({id:'w'+Date.now(),name:'New Wallet',amount:0});
   editingWalletId=S.wallets[S.wallets.length-1].id;
   rWallets();
   setTimeout(()=>{const e=el('wn-'+editingWalletId);if(e){e.focus();e.select();}},30);
+  queueSave();
 }
-function removeWallet(id){S.wallets=S.wallets.filter(w=>w.id!==id);if(editingWalletId===id)editingWalletId=null;rWallets();}
+function removeWallet(id){S.wallets=S.wallets.filter(w=>w.id!==id);if(editingWalletId===id)editingWalletId=null;rWallets();rTicker();queueSave();}
 
 // ── SUBSCRIPTIONS ──
 function workingDaysBefore(day, month, year, n){
@@ -746,8 +778,7 @@ function subDueInfo(sub){
     const payBy = workingDaysBefore(sub.billingDay, mo, yr, 4);
     const daysUntilPayBy = Math.round((payBy - today) / 86400000);
     const k = curK();
-    const {bal} = ccBal(k);
-    const avl = Math.max(0, S.ccLimit - bal);
+    const {avl} = ccShown(k);
     // Only warn if available limit is less than 2x the sub amount
     if(avl < sub.amount * 2){
       if(daysUntilPayBy <= 0) warn = {text:'Pay CC now!', col:'var(--red)'};
@@ -808,10 +839,10 @@ function rSubs(){
     const mCol = sub.method==='Card'?'var(--ow)':'var(--dim2)';
     const mBdr = sub.method==='Card'?'var(--b2)':'var(--b)';
     const renewStr = sub.renewalDate ? `<span style="color:var(--dim2)">Renews ${fmtDate(sub.renewalDate)}</span>` : '';
-    const notesStr = sub.notes ? `<span style="color:var(--dim)">${sub.notes}</span>` : '';
+    const notesStr = sub.notes ? `<span style="color:var(--dim)">${esc(sub.notes)}</span>` : '';
     return `<div class="sub-row ${i%2===0?'ev':'od'}${sub.paused?' pending-row':''}" onclick="startSubEdit('${sub.id}')">
       <div>
-        <div class="sub-name">${sub.name}</div>
+        <div class="sub-name">${esc(sub.name)}</div>
         <div class="sub-meta">
           <span style="color:${dueCol}">${dueStr}</span>
           <span>${sub.cycle}</span>
@@ -842,7 +873,7 @@ function subEditHTML(sub){
   const methOpts=['Card','Cash'].map(m=>`<option${m===sub.method?' selected':''}>${m}</option>`).join('');
   return`<div class="sub-edit">
     <div class="sub-edit-r1">
-      <input class="efi" id="si-name" value="${(sub.name||'').replace(/"/g,'&quot;')}" placeholder="e.g. Netflix">
+      <input class="efi" id="si-name" value="${esc(sub.name)}" placeholder="e.g. Netflix">
       <input class="efi" id="si-amt" type="number" value="${sub.amount||''}" step="0.01" placeholder="Amount">
     </div>
     <div class="sub-edit-r2">
@@ -857,7 +888,7 @@ function subEditHTML(sub){
       </div>
       <div>
         <div class="lbl" style="margin-bottom:3px">Notes</div>
-        <input class="efi" id="si-notes" value="${(sub.notes||'').replace(/"/g,'&quot;')}" placeholder="Optional">
+        <input class="efi" id="si-notes" value="${esc(sub.notes)}" placeholder="Optional">
       </div>
     </div>
     <div style="margin-bottom:5px">
@@ -875,8 +906,8 @@ function subEditHTML(sub){
 }
 
 function setSubSort(key){ subSortKey=key; rSubs(); }
-function startSubEdit(id){ editingSubId=id; rSubs(); setTimeout(()=>{const e=el('si-name');if(e){e.focus();e.select();}},30); }
-function cancelSubEdit(){ editingSubId=null; rSubs(); }
+function startSubEdit(id){ editingSubId=id; dropBlanks(); rSubs(); setTimeout(()=>{const e=el('si-name');if(e){e.focus();e.select();}},30); }
+function cancelSubEdit(){ editingSubId=null; dropBlanks(); rSubs(); }
 function saveSub(id){
   const name=el('si-name')?.value.trim();
   const amount=parseFloat(el('si-amt')?.value);
@@ -886,13 +917,13 @@ function saveSub(id){
   const renewalDate=el('si-renewal')?.value||'';
   const notes=el('si-notes')?.value.trim()||'';
   const paused=el('si-paused')?.checked||false;
-  if(!name||isNaN(amount)||amount<=0){ cancelSubEdit(); return; }
+  if(needs('si-name',!name)|needs('si-amt',!(amount>0))) return;
   const sub=S.subs.find(s=>s.id===id);
   if(sub) Object.assign(sub,{name,amount,cycle,method,billingDay,renewalDate,notes,paused});
   editingSubId=null; render();
 }
 function addSub(){
-  if(!S.subs)S.subs=[];
+  editingSubId=null;dropBlanks();
   const id='s'+Date.now();
   S.subs.push({id,name:'',amount:0,cycle:'monthly',method:'Card',billingDay:1});
   editingSubId=id;
@@ -929,7 +960,7 @@ const gCol=pct=>pct>=100?'var(--grn)':pct>=70?'var(--yel)':'var(--w)';
 function deskGoal(g){
   const{prog,pct}=gProg(g),done=pct>=100,col=gCol(pct);
   return`<div class="goal-card${done?' done':''}">
-    <div class="gc-name">${g.nm}</div>
+    <div class="gc-name">${esc(g.nm)}</div>
     <div class="gc-meta">${g.st} → ${g.en} · ${g.cat}</div>
     <div class="gc-row"><span class="gc-cur" style="color:${col}">${fmt(prog)}</span><span class="gc-tgt">/ ${fmt(g.target)}</span></div>
     <div class="ptrack"><div class="pfill" style="width:${pct}%;background:${col}"></div></div>
@@ -941,7 +972,7 @@ function deskGoal(g){
 function mobGoal(g){
   const{prog,pct}=gProg(g),done=pct>=100,col=gCol(pct);
   return`<div class="mob-gchip${done?' done':''}">
-    <div class="mob-gc-name">${g.nm}</div>
+    <div class="mob-gc-name">${esc(g.nm)}</div>
     <div class="mob-gc-amt" style="color:${col}">${fmt(prog)}</div>
     <div class="mob-gc-sub">${pct.toFixed(0)}% of ${fmt(g.target)}${done?' ✓':''}</div>
     <div class="mob-gc-bar"><div class="mob-gc-fill" style="width:${pct}%;background:${col}"></div></div>
@@ -986,7 +1017,7 @@ function viewRowHTML(t,i,isInc){
   const pendBadge=isPend?`<span class="badge bp">Pending</span>`:`<span class="badge ${isInc?'bi':t.method==='Card'?'bc':'bs'}">${t.method}</span>`;
   return`<div class="trow ${i%2===0?'ev':'od'}${isPend?' pending-row':''}" onclick="startEdit('${t.id}')">
     <div>
-      <div class="tn${isPend?' pending-name':''}">${t.name}</div>
+      <div class="tn${isPend?' pending-name':''}">${esc(t.name)}</div>
       <div class="ts">${dateStr}<span>${t.category}</span>${ccPayTag}</div>
     </div>
     ${pendBadge}
@@ -1007,7 +1038,7 @@ function editRowHTML(t,isInc){
       </label>`:'';
   return`<div class="trow-edit">
     <div class="edit-r1">
-      <input class="efi" id="ei-name" value="${(t.name||'').replace(/"/g,'&quot;')}" placeholder="Description">
+      <input class="efi" id="ei-name" value="${esc(t.name)}" placeholder="Description">
       <input class="efi" id="ei-amt" type="number" value="${t.amount||''}" step="0.01" placeholder="Amount">
     </div>
     <div class="edit-r2">
@@ -1029,19 +1060,21 @@ function editRowHTML(t,isInc){
 }
 
 function startEdit(id){
-  editingId=id;render();
-  setTimeout(()=>{const e=el('ei-name');if(e){e.focus();e.select();}},40);
+  dropBlanks();editingId=id;render();
+  setTimeout(()=>{const e=fld('ei-name');if(e){e.focus();e.select();}},40);
 }
-function cancelEdit(){editingId=null;render();}
+function cancelEdit(){editingId=null;dropBlanks();render();}
+// Mark a field that still needs filling in, instead of discarding what was typed
+function needs(id,bad){const e=fld(id);if(e){e.style.borderColor=bad?'var(--red)':'';if(bad)e.focus();}return bad;}
 function saveEdit(id){
-  const name=el('ei-name')?.value.trim();
-  const amt=parseFloat(el('ei-amt')?.value);
-  const cat=el('ei-cat')?.value;
-  const meth=el('ei-meth')?.value;
-  const date=el('ei-date')?.value||'';
-  const pending=el('ei-pend')?.checked||false;
-  const isCCPayment=el('ei-ccpay')?.checked||false;
-  if(!name||isNaN(amt)||amt<=0){cancelEdit();return;}
+  const name=fld('ei-name')?.value.trim();
+  const amt=parseFloat(fld('ei-amt')?.value);
+  const cat=fld('ei-cat')?.value;
+  const meth=fld('ei-meth')?.value;
+  const date=fld('ei-date')?.value||'';
+  const pending=fld('ei-pend')?.checked||false;
+  const isCCPayment=fld('ei-ccpay')?.checked||false;
+  if(needs('ei-amt',!(amt>0))|needs('ei-name',!name))return;
   const k=curK();
   const ts=S.txns[k]||[];
   const t=ts.find(t=>t.id===id);
@@ -1050,6 +1083,7 @@ function saveEdit(id){
 }
 
 function addRow(type){
+  dropBlanks();
   const k=curK();
   if(!S.txns[k])S.txns[k]=[];
   const isInc=type==='inc';
@@ -1057,7 +1091,7 @@ function addRow(type){
   S.txns[k].unshift({id,name:'',category:'Other',amount:0,method:isInc?'Income':'Cash',date:'',isInc,pending:false});
   editingId=id;
   render();
-  setTimeout(()=>{const e=el('ei-name');if(e)e.focus();},40);
+  setTimeout(()=>{const e=fld('ei-name');if(e)e.focus();},40);
 }
 function delT(id){
   const k=curK();
@@ -1066,7 +1100,7 @@ function delT(id){
 }
 function updLim(p){
   const v=parseFloat(el(p==='d'?'d-lim-in':'m-lim-in').value);
-  if(!isNaN(v)&&v>0){S.ccLimit=v;const other=el(p==='d'?'m-lim-in':'d-lim-in');if(other)other.value=v;rCC();}
+  if(!isNaN(v)&&v>0){S.ccLimit=v;rCC();queueSave();}
 }
 
 // GOALS
@@ -1090,6 +1124,11 @@ function saveGoal(){
 function editGoal(id){openGoal(id);}
 function delGoal(id){S.goals=S.goals.filter(g=>g.id!==id);render();}
 
+// Keep the phone and desktop copies of an open form in step (e.g. when the phone is rotated)
+document.addEventListener('input',e=>{
+  if(!e.target.id)return;
+  document.querySelectorAll('#'+e.target.id).forEach(o=>{if(o!==e.target){o.value=e.target.value;o.checked=e.target.checked;}});
+});
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&editingId)cancelEdit();});
 
 // ── DYNAMIC TICKER ──
@@ -1099,7 +1138,7 @@ function rTicker(){
   const active=activeTxns(k);
 
   // CC info
-  const {bal,avl}=ccBal(k), lim=S.ccLimit;
+  const {bal,avl}=ccShown(k);
 
   // Wallet total
   const walletTotal=(S.wallets||[]).reduce((s,w)=>s+w.amount,0);
@@ -1117,19 +1156,21 @@ function rTicker(){
   if(S.subs&&S.subs.length){
     const now=new Date();
     const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
-    const upcoming=S.subs.map(sub=>{
+    const upcoming=S.subs.filter(sub=>!sub.paused&&sub.name).map(sub=>{
       const d=new Date(S.yr,S.mo,sub.billingDay);
       return{name:sub.name,days:Math.round((d-today)/86400000)};
     }).filter(s=>s.days>=0).sort((a,b)=>a.days-b.days);
-    if(upcoming.length) nextSub=` &nbsp;·&nbsp; <b>Next sub:</b> ${upcoming[0].name} in ${upcoming[0].days}d`;
+    if(upcoming.length) nextSub=` &nbsp;·&nbsp; <b>Next sub:</b> ${esc(upcoming[0].name)} in ${upcoming[0].days}d`;
   }
 
   // Days to payday
-  const nextPay=new Date(S.yr,S.mo+1,1);
   const today2=new Date();today2.setHours(0,0,0,0);
-  // if payday falls on weekend, move to Friday before
-  let payDay=new Date(nextPay);
-  while(payDay.getDay()===0||payDay.getDay()===6) payDay.setDate(payDay.getDate()-1);
+  let payDay;
+  for(let i=0;!payDay||payDay<today2;i++){
+    payDay=new Date(today2.getFullYear(),today2.getMonth()+i,1);
+    // if payday falls on weekend, move to Friday before
+    while(payDay.getDay()===0||payDay.getDay()===6) payDay.setDate(payDay.getDate()-1);
+  }
   const daysToPayday=Math.round((payDay-today2)/86400000);
   const paydayStr=daysToPayday<=0?'Payday today!':daysToPayday===1?'Payday tomorrow':`Payday in ${daysToPayday}d`;
 
@@ -1149,8 +1190,140 @@ const SUPABASE_URL = 'https://jwbwmevrsiwtzwyahlbc.supabase.co';
 const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp3YndtZXZyc2l3dHp3eWFobGJjIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODEzNTU1MzEsImV4cCI6MjA5NjkzMTUzMX0.34k0MMNHrMH6BOtAX1Xt_BJxrIQqMO7jGml6Qo1TSh0';
 const FIXED_ROW_ID = '00000000-0000-0000-0000-000000000001'; // single-row storage since there's no auth
 
+// ── SIGN-IN ──
+// The key above only identifies the project. The database decides what the signed-in user may see.
+const SESSION_KEY = 'budget-session';
+let recoveryToken = null; // set when the page was opened from a "reset password" email
+
+const getSession=()=>{try{return JSON.parse(localStorage.getItem(SESSION_KEY));}catch{return null;}};
+function storeSession(d){
+  localStorage.setItem(SESSION_KEY, JSON.stringify({
+    access_token:d.access_token, refresh_token:d.refresh_token,
+    expires_at:Date.now()+(d.expires_in||3600)*1000
+  }));
+}
+function authPost(path, body, token, method='POST'){
+  return fetch(`${SUPABASE_URL}/auth/v1/${path}`, {
+    method,
+    headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json',...(token?{'Authorization':`Bearer ${token}`}:{})},
+    body:JSON.stringify(body||{})
+  });
+}
+
+function showLogin(msg=''){
+  const rec=!!recoveryToken;
+  el('login-title').textContent=rec?'Choose a new password':'Sign in to your budget';
+  el('login-email-row').style.display=rec?'none':'block';
+  el('login-forgot').style.display=rec?'none':'inline-block';
+  el('login-pass').autocomplete=rec?'new-password':'current-password';
+  el('login-btn').textContent=rec?'Save password':'Sign in';
+  el('login-msg').textContent=msg;
+  el('login').style.display='flex';
+}
+
+let refreshing=null;
+async function doRefresh(old){
+  const res=await authPost('token?grant_type=refresh_token',{refresh_token:old.refresh_token});
+  if(res.ok){ storeSession(await res.json()); return getSession().access_token; }
+  // Another tab may have renewed the session a moment earlier
+  const now=getSession();
+  if(now&&now.refresh_token!==old.refresh_token) return now.access_token;
+  if(res.status>=500||res.status===429) throw new Error('Sign-in service unavailable: '+res.status);
+  localStorage.removeItem(SESSION_KEY);
+  return null;
+}
+async function getToken(force){
+  const ses=getSession();
+  if(!ses) return null;
+  if(!force&&ses.expires_at-Date.now()>60000) return ses.access_token;
+  if(!refreshing) refreshing=doRefresh(ses).finally(()=>{refreshing=null;});
+  return refreshing;
+}
+
+// Database request as the signed-in user. Asks for sign-in when there is no valid session.
+async function dbFetch(path, opts={}){
+  for(const force of [false,true]){
+    const token=await getToken(force);
+    if(!token) break;
+    const res=await fetch(`${SUPABASE_URL}/rest/v1/${path}`, {...opts,
+      headers:{...opts.headers,'apikey':SUPABASE_KEY,'Authorization':`Bearer ${token}`}});
+    if(res.status!==401) return res;
+  }
+  showLogin(isLoading?'':'Please sign in again. Your latest changes will be saved afterwards.');
+  const e=new Error('Sign-in needed'); e.signIn=true; throw e;
+}
+
+async function submitLogin(ev){
+  ev.preventDefault();
+  const btn=el('login-btn'), pass=el('login-pass').value, email=el('login-email').value.trim();
+  if(!pass||(!recoveryToken&&!email)){ el('login-msg').textContent='Please fill in every box.'; return; }
+  btn.disabled=true; el('login-msg').textContent='One moment…';
+  try{
+    if(recoveryToken){
+      const res=await authPost('user',{password:pass},recoveryToken,'PUT');
+      const d=await res.json().catch(()=>({}));
+      if(!res.ok){ el('login-msg').textContent=d.msg||d.message||'That link has expired. Reload the page and ask for a new one.'; return; }
+      recoveryToken=null; el('login-pass').value='';
+      showLogin('Password saved. Now sign in with it.');
+      return;
+    }
+    const res=await authPost('token?grant_type=password',{email,password:pass});
+    if(!res.ok){
+      el('login-msg').textContent=res.status===400?'Wrong email or password.':res.status===429?'Too many tries. Wait a minute and try again.':'Sign-in isn\'t working right now. Try again shortly.';
+      return;
+    }
+    storeSession(await res.json());
+    el('login-pass').value=''; el('login').style.display='none';
+    // If the session ran out mid-use, keep what is on screen and save it; otherwise load
+    if(isLoading) loadFromSupabase(); else saveToSupabase();
+  } catch(err){
+    el('login-msg').textContent='Couldn\'t connect. Check your internet and try again.';
+  } finally { btn.disabled=false; }
+}
+
+async function forgotPassword(){
+  const email=el('login-email').value.trim();
+  if(!email){ el('login-msg').textContent='Type your email above first.'; return; }
+  try{
+    const back=encodeURIComponent(location.origin+location.pathname);
+    const res=await authPost('recover?redirect_to='+back,{email});
+    el('login-msg').textContent=res.ok?'If that email has an account, a reset link is on its way.':'Couldn\'t send the email. Wait a few minutes and try again.';
+  } catch(err){ el('login-msg').textContent='Couldn\'t connect. Check your internet and try again.'; }
+}
+
+async function signOut(){
+  if(!isLoading){
+    clearTimeout(saveTimer);
+    await saveToSupabase();
+    if(JSON.stringify(stateForSave())!==lastSaved&&!confirm('Your latest changes are not saved yet. Sign out and lose them?')) return;
+  }
+  const ses=getSession();
+  localStorage.removeItem(SESSION_KEY);
+  if(ses) try{ await authPost('logout?scope=local',{},ses.access_token); }catch(err){}
+  location.reload();
+}
+
 let saveTimer = null;
-let isLoading = true;
+let isLoading = true;   // stays true until a load succeeds, so a failed load can never overwrite saved data
+let isSaving = false;
+let lastSaved = null;   // what the database currently holds, to skip saves when nothing changed
+
+function stateForSave(){
+  const txns={};
+  Object.keys(S.txns).forEach(k=>{txns[k]=S.txns[k].filter(t=>!isBlank(t));});
+  return {...S, txns, subs:(S.subs||[]).filter(s=>!isBlank(s)), goalEditId:null};
+}
+
+function showLoadError(show){
+  let o=el('load-error');
+  if(!o&&show){
+    o=document.createElement('div');o.id='load-error';
+    o.style.cssText='position:fixed;inset:0;z-index:400;background:rgba(0,10,100,0.94);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;text-align:center;';
+    o.innerHTML='<div style="font-size:16px;font-weight:800">Couldn\'t load your budget</div><div style="font-size:13px;color:var(--ow);max-width:300px;line-height:1.5">Your saved data has not been changed. Check your connection and try again.</div><button class="btn btn-w" style="padding:10px 18px" onclick="loadFromSupabase()">Try again</button><button class="icon-btn" onclick="signOut()">Sign out</button>';
+    document.body.appendChild(o);
+  }
+  if(o)o.style.display=show?'flex':'none';
+}
 
 function showSaveStatus(text, color){
   let badge = document.getElementById('save-status');
@@ -1161,6 +1334,7 @@ function showSaveStatus(text, color){
     document.body.appendChild(badge);
   }
   badge.textContent = text;
+  badge.style.opacity = '1';
   badge.style.background = color === 'green' ? 'rgba(0,232,122,0.18)' : color === 'red' ? 'rgba(255,77,77,0.18)' : 'rgba(255,170,0,0.18)';
   badge.style.color = color === 'green' ? '#00e87a' : color === 'red' ? '#ff4d4d' : '#ffaa00';
   badge.style.border = '1px solid ' + (color === 'green' ? 'rgba(0,232,122,0.4)' : color === 'red' ? 'rgba(255,77,77,0.4)' : 'rgba(255,170,0,0.4)');
@@ -1169,26 +1343,27 @@ function showSaveStatus(text, color){
 async function loadFromSupabase(){
   showSaveStatus('Loading…','amber');
   try{
-    const res = await fetch(`${SUPABASE_URL}/rest/v1/budget_data?id=eq.${FIXED_ROW_ID}&select=data`, {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`
-      }
-    });
+    const res = await dbFetch(`budget_data?id=eq.${FIXED_ROW_ID}&select=data`);
     if(!res.ok) throw new Error('Load failed: '+res.status);
     const rows = await res.json();
     if(rows.length && rows[0].data){
       const loaded = rows[0].data;
       // merge loaded state into S, keeping defaults for any missing fields
       S = Object.assign({}, S, loaded);
+      lastSaved = JSON.stringify(stateForSave());
       showSaveStatus('Loaded','green');
     } else {
-      showSaveStatus('No saved data yet','amber');
+      // Never start from blank: an empty answer means this account can't see the budget
+      throw new Error('No budget visible to this account');
     }
   } catch(err){
+    if(err.signIn){ showLoadError(false); showSaveStatus('Signed out','amber'); return; }
     console.error('Supabase load error:', err);
-    showSaveStatus('Load failed — using local','red');
+    showSaveStatus('Load failed','red');
+    showLoadError(true);
+    return;
   }
+  showLoadError(false);
   isLoading = false;
   render();
   setTimeout(()=>{ const b=document.getElementById('save-status'); if(b) b.style.opacity='0.3'; }, 2000);
@@ -1196,57 +1371,32 @@ async function loadFromSupabase(){
 
 async function saveToSupabase(){
   if(isLoading) return;
+  if(isSaving){ queueSave(); return; }
+  const data = stateForSave(), json = JSON.stringify(data);
+  if(json===lastSaved) return;
+  isSaving = true;
   showSaveStatus('Saving…','amber');
-  const payload = {
-    id: FIXED_ROW_ID,
-    user_id: null,
-    data: S,
-    updated_at: new Date().toISOString()
-  };
   try{
-    // Check if row exists first
-    const checkRes = await fetch(`${SUPABASE_URL}/rest/v1/budget_data?id=eq.${FIXED_ROW_ID}&select=id`, {
-      headers: {
-        'apikey': SUPABASE_KEY,
-        'Authorization': `Bearer ${SUPABASE_KEY}`
-      }
+    const res = await dbFetch(`budget_data?id=eq.${FIXED_ROW_ID}&select=id`, {
+      method: 'PATCH',
+      headers: {'Content-Type':'application/json','Prefer':'return=representation'},
+      body: JSON.stringify({ data, updated_at: new Date().toISOString() })
     });
-    const existing = await checkRes.json();
-
-    let res;
-    if(existing.length){
-      // Row exists — PATCH it
-      res = await fetch(`${SUPABASE_URL}/rest/v1/budget_data?id=eq.${FIXED_ROW_ID}`, {
-        method: 'PATCH',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify({ data: S, updated_at: payload.updated_at })
-      });
-    } else {
-      // No row yet — INSERT it
-      res = await fetch(`${SUPABASE_URL}/rest/v1/budget_data`, {
-        method: 'POST',
-        headers: {
-          'apikey': SUPABASE_KEY,
-          'Authorization': `Bearer ${SUPABASE_KEY}`,
-          'Content-Type': 'application/json',
-          'Prefer': 'return=minimal'
-        },
-        body: JSON.stringify(payload)
-      });
-    }
     if(!res.ok){
       const errText = await res.text();
       throw new Error('Save failed: '+res.status+' '+errText);
     }
+    if(!(await res.json()).length) throw new Error('Save failed: this account cannot change the budget');
+    lastSaved = json;
     showSaveStatus('Saved ✓','green');
   } catch(err){
+    if(err.signIn){ showSaveStatus('Not saved — sign in','red'); return; }
     console.error('Supabase save error:', err);
-    showSaveStatus('Save failed','red');
+    showSaveStatus('Not saved — retrying','red');
+    setTimeout(queueSave, 10000);
+    return;
+  } finally {
+    isSaving = false;
   }
   setTimeout(()=>{ const b=document.getElementById('save-status'); if(b) b.style.opacity='0.3'; }, 1500);
 }
@@ -1256,6 +1406,11 @@ function queueSave(){
   saveTimer = setTimeout(saveToSupabase, 800); // debounce rapid changes
 }
 
+// Leaving the app (switching apps, locking the phone): save now instead of waiting
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){ clearTimeout(saveTimer); saveToSupabase(); }
+});
+
 // Wrap render() to trigger a debounced save after every state change
 const _originalRender = render;
 render = function(){
@@ -1263,8 +1418,15 @@ render = function(){
   queueSave();
 };
 
-// Kick off initial load, then render
-loadFromSupabase();
+// Opened from a "reset password" email? Take the one-time code and remove it from the address bar.
+{
+  const h=new URLSearchParams(location.hash.slice(1));
+  if(h.get('type')==='recovery'&&h.get('access_token')) recoveryToken=h.get('access_token');
+  if(h.get('access_token')||h.get('error')) history.replaceState(null,'',location.pathname);
+  if(recoveryToken) showLogin();
+  else if(h.get('error')) showLogin('That email link has expired. Ask for a new one below.');
+  else loadFromSupabase(); // shows the sign-in screen when needed
+}
 </script>
 </body>
 </html>
