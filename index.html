@@ -44,7 +44,7 @@ h2 { font-size: 17px; }
 .show { font-weight: 700; font-stretch: 118%; letter-spacing: -.035em; line-height: 1; font-variant-numeric: tabular-nums; }
 
 /* buttons */
-.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; font-weight: 650; background: rgba(255,255,255,.12); transition: background .18s, color .18s, transform .18s var(--ease); }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; white-space: nowrap; font-weight: 650; background: rgba(255,255,255,.12); transition: background .18s, color .18s, transform .18s var(--ease); }
 .btn:hover { background: rgba(255,255,255,.2); }
 .btn:active { transform: scale(.97); }
 .btn.pri { background: var(--white); color: var(--well); }
@@ -78,8 +78,10 @@ h2 { font-size: 17px; }
 /* views */
 main { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 0 12px calc(var(--dock) + 24px); }
 .view { display: none; }
-main[data-tab=entries] .view[data-view=entries], main[data-tab=money] .view[data-view=money],
+@media (max-width: 1239px) {
+main[data-tab=home] .view[data-view=home], main[data-tab=home] .view[data-view=entries], main[data-tab=entries] .view[data-view=entries], main[data-tab=money] .view[data-view=money],
 main[data-tab=subs] .view[data-view=subs], main[data-tab=goals] .view[data-view=goals] { display: grid; gap: 12px; align-content: start; grid-template-columns: minmax(0,1fr); animation: enter .32s var(--ease); }
+}
 @keyframes enter { from { opacity: .4; transform: translateY(10px); } }
 body[data-boot] main > * { display: none !important; }
 body[data-boot] main::before { content: 'Loading your budget'; display: block; padding: 48px 8px; font-weight: 600; color: var(--ice); }
@@ -109,6 +111,36 @@ body[data-boot] main::before { content: 'Loading your budget'; display: block; p
 #facts span { display: block; min-width: 0; padding: 14px 18px; background: var(--card); border-radius: 20px; font-weight: 700; font-size: 16px; }
 #facts b { display: block; font-size: 13px; font-weight: 500; color: var(--ice); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
+/* home: everything at a glance (small screens) */
+.glance { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.g { display: flex; flex-direction: column; min-width: 0; min-height: 100px; padding: 11px 16px 12px; border-radius: 20px; background: var(--card); transition: background .18s, transform .18s var(--ease); }
+.g:hover { background: var(--well); } .g:active { transform: scale(.98); }
+.g.dark, .g.dark:hover { background: var(--ink); }
+.g-t { font-size: 13px; font-weight: 600; color: var(--ice); margin-bottom: 7px; }
+.g .show { font-size: 21px; } .g .show.long { font-size: 17px; line-height: 21px; }
+.g-s { margin-top: auto; padding-top: 8px; font-size: 13px; color: var(--ice); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.g > .meter { height: 8px; margin: 10px 0 0; border-radius: 3px; flex: none; }
+.g > .meter + .g-s { margin-top: 0; padding-top: 6px; }
+.g-goal { display: block; } .g-goal + .g-goal { margin-top: 9px; }
+.g-goal .meter { --bg: var(--card); height: 6px; margin: 4px 0 0; border-radius: 3px; }
+@media (max-height: 900px) { .latest .row:nth-child(n+3) { display: none; } } /* keep it to one screen */
+.g-goal > span:first-child { display: flex; justify-content: space-between; gap: 8px; font-size: 13px; font-weight: 600; }
+.g-goal .g-n { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.latest .head { padding: 4px 8px 0 18px; min-height: 0; } .latest h2 { font-size: 15px; }
+.latest .link { padding: 0 10px; }
+.latest .row { min-height: 52px; padding: 6px 18px; } .latest .rows { padding-bottom: 2px; }
+.latest .tile { width: 36px; height: 36px; border-radius: 12px; }
+@media (max-width: 1239px) {
+  main[data-tab=home] #seg, main[data-tab=home] #entries-box, main[data-tab=entries] #hero, #facts { display: none; }
+  main[data-tab=home] { padding-bottom: calc(var(--dock) + 10px); } main[data-tab=home] .view { gap: 10px; } main[data-tab=home] .view[data-view=home] { margin-top: 10px; }
+  main[data-tab=home] #hero { padding: 15px 20px 12px; } #hero .reg.a { top: 18px; } main[data-tab=home] #hero .reg.b { bottom: 14px; }
+  main[data-tab=home] #net { font-size: 46px; margin: 7px 0 10px; } main[data-tab=home] #net.long { font-size: 38px; }
+  main[data-tab=home] #days { height: 40px; margin-top: 11px; } main[data-tab=home] .axis { margin-top: 8px; white-space: nowrap; } #day-read { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  main[data-tab=home] .split { font-size: 13px; gap: 2px 12px; } main[data-tab=home] .split b { margin-left: 4px; }
+}
+@media (min-width: 620px) and (max-width: 1239px) { main { padding-inline: max(12px, calc(50% - 400px)) !important; } }
+@media (min-width: 620px) { .glance { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+
 /* switch with a sliding thumb */
 .seg { position: relative; display: grid; grid-template-columns: 1fr 1fr; padding: 4px; border-radius: 999px; background: var(--well); }
 .seg::before { content: ''; position: absolute; inset: 4px 50% 4px 4px; border-radius: 999px; background: var(--white); transform: translateX(calc(var(--i,0)*100%)); transition: transform .32s var(--ease); }
@@ -123,7 +155,7 @@ body[data-boot] main::before { content: 'Loading your budget'; display: block; p
 .sorts button[aria-pressed=true] { font-weight: 750; }
 .sorts .ic { width: 14px; height: 14px; transition: transform .25s var(--ease); } .sorts .up .ic { transform: rotate(180deg); }
 .panel { display: none; } .panel .head { display: none; }
-.lists[data-kind=exp] .panel[data-kind=exp], .lists[data-kind=inc] .panel[data-kind=inc] { display: block; }
+@media (max-width: 1239px) { .lists[data-kind=exp] .panel[data-kind=exp], .lists[data-kind=inc] .panel[data-kind=inc] { display: block; } }
 .row { position: relative; width: 100%; display: grid; grid-template-columns: 40px minmax(0,1fr) auto; gap: 12px; align-items: center; min-height: 64px; padding: 10px 18px; transition: background .18s; }
 .row + .row::before { content: ''; position: absolute; top: 0; right: 18px; left: 70px; height: 1px; background: var(--line); }
 .row.two + .row.two::before { left: 18px; }
@@ -158,8 +190,8 @@ body[data-boot] main::before { content: 'Loading your budget'; display: block; p
 /* dock: tabs and one add button */
 .dock { position: fixed; z-index: 20; left: 12px; right: 12px; bottom: max(12px, env(safe-area-inset-bottom)); display: flex; gap: 10px; max-width: 560px; margin: 0 auto; }
 .dock::before { content: ''; position: fixed; z-index: -1; left: 0; right: 0; bottom: 0; height: calc(var(--dock) + 20px); background: linear-gradient(transparent, var(--blue) 55%); pointer-events: none; }
-.tabs { position: relative; flex: 1; display: grid; grid-template-columns: repeat(4,1fr); height: 64px; padding: 5px; border-radius: 32px; background: var(--ink); box-shadow: 0 10px 30px rgba(3,8,50,.5); }
-.tabs::before { content: ''; position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px)/4); border-radius: 27px; background: rgba(255,255,255,.15); transform: translateX(calc(var(--i,0)*100%)); transition: transform .38s var(--ease); }
+.tabs { position: relative; flex: 1; display: grid; grid-template-columns: repeat(5,1fr); height: 64px; padding: 5px; border-radius: 32px; background: var(--ink); box-shadow: 0 10px 30px rgba(3,8,50,.5); }
+.tabs::before { content: ''; position: absolute; top: 5px; bottom: 5px; left: 5px; width: calc((100% - 10px)/5); border-radius: 27px; background: rgba(255,255,255,.15); transform: translateX(calc(var(--i,0)*100%)); transition: transform .38s var(--ease); }
 .tabs button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 11px; font-weight: 600; color: var(--ice); transition: color .18s; }
 .tabs button[aria-current] { color: var(--lime); font-weight: 700; }
 .fab { flex: none; width: 64px; height: 64px; display: grid; place-items: center; border-radius: 50%; background: var(--lime); color: var(--ink); box-shadow: 0 10px 30px rgba(3,8,50,.5); transition: transform .2s var(--ease); }
@@ -206,10 +238,10 @@ select.in option { background: var(--well); }
 #login-title { font-size: 18px; font-weight: 700; }
 #login-msg { color: var(--amber); font-weight: 600; font-size: 14px; } #login-msg:empty { display: none; }
 
-@media (max-width: 349px) { #period { font-size: 20px; } #net { font-size: 40px; } .months button { min-width: 44px; } }
+@media (max-width: 349px) { #period { font-size: 20px; } #net, main[data-tab=home] #net { font-size: 40px; } .months button { min-width: 44px; } }
 
 /* wide screens: everything at once */
-@media (min-width: 1024px) {
+@media (min-width: 1240px) {
   .top { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; padding: 10px 20px 6px; }
   .top-row { display: contents; }
   #period { grid-column: 1; grid-row: 1; width: 300px; padding-left: 4px; font-size: 30px; }
@@ -218,6 +250,7 @@ select.in option { background: var(--well); }
   #save-status { max-width: none; font-size: 13px; }
   main { display: grid; grid-template-columns: 300px minmax(0,1fr) 330px; grid-template-rows: minmax(0,1.1fr) minmax(0,1fr); gap: 14px; overflow: hidden; padding: 4px 20px 20px; }
   main .view[data-view] { display: grid; gap: 14px; min-height: 0; animation: none; }
+  main .view[data-view=home] { display: none; }
   main .view[data-view=money] { grid-column: 1; grid-row: 1/3; overflow-y: auto; grid-auto-rows: max-content; }
   main .view[data-view=entries] { grid-column: 2; grid-row: 1/3; display: flex; flex-direction: column; }
   main .view[data-view=subs] { grid-column: 3; grid-row: 1; } main .view[data-view=goals] { grid-column: 3; grid-row: 2; }
@@ -228,13 +261,14 @@ select.in option { background: var(--well); }
   main .seg, .dock { display: none; }
   .head .add { display: inline-flex; } .head .btn { min-height: 40px; padding: 0 16px; }
   #entries-box { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .lists { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid var(--line); }
+  .lists { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: minmax(0,1fr); border-top: 1px solid var(--line); }
   .lists .panel[data-kind] { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
   .panel + .panel { border-left: 1px solid var(--line); }
-  .panel .head { display: flex; } .panel .rows { overflow-y: auto; }
+  .panel .head { display: flex; } .panel .rows { flex: 1; min-height: 0; overflow-y: auto; }
   dialog { width: 480px; margin: auto; border-radius: 28px; }
   #toast { left: auto; right: 24px; bottom: 24px; }
 }
+@media (min-width: 1240px) and (max-width: 1340px) { main { grid-template-columns: 264px minmax(0,1fr) 292px; } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after, ::backdrop { animation: none !important; transition: none !important; } }
 </style>
 </head>
@@ -251,6 +285,7 @@ select.in option { background: var(--well); }
 <symbol id="i-Bills" viewBox="0 0 24 24"><path d="M5 3h14v18l-3.500-2-3.500 2-3.500-2L5 21zM9 8h6M9 13h6"/></symbol>
 <symbol id="i-Other" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM9 9h6v6H9z"/></symbol>
 <symbol id="i-in" viewBox="0 0 24 24"><path d="M12 3v13M6 11l6 6 6-6M4 21h16"/></symbol>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4 11l8-7 8 7v9h-5.5v-6h-5v6H4z"/></symbol>
 <symbol id="i-entries" viewBox="0 0 24 24"><path d="M4 4v16M8 4v16M13 4v16M16 4v16M20 4v16"/></symbol>
 <symbol id="i-money" viewBox="0 0 24 24"><path d="M3 6h18v13H3zM3 10h18M7 15h3"/></symbol>
 <symbol id="i-goals" viewBox="0 0 24 24"><path d="M5 21V3h14l-4 5 4 5H5"/></symbol>
@@ -270,14 +305,14 @@ select.in option { background: var(--well); }
   <nav class="months" id="months" aria-label="Month"></nav>
 </header>
 
-<main id="app" data-tab="entries">
+<main id="app" data-tab="home">
   <section class="view" data-view="money" aria-label="Card and wallets">
     <div class="card" id="card"></div>
     <div class="box"><div class="head"><h2>Wallets</h2><button class="btn add" onclick="editWallet()"><svg class="ic"><use href="#i-plus"/></svg>Add wallet</button></div>
     <div class="rows" id="wallets"></div></div>
   </section>
 
-  <section class="view" data-view="entries" aria-label="Entries">
+  <section class="view" data-view="entries" aria-label="This month">
     <div id="hero">
       <span class="reg a"></span><span class="reg b"></span>
       <div><div class="hero-l" id="net-l"></div><div id="net" class="show"></div><div class="split" id="split"></div></div>
@@ -301,6 +336,12 @@ select.in option { background: var(--well); }
     </div></div>
   </section>
 
+  <section class="view" data-view="home" aria-label="Overview">
+    <div class="glance" id="glance"></div>
+    <div class="box latest"><div class="head"><h2>Latest</h2><button class="link" onclick="setTab('entries')">See all</button></div>
+    <div class="rows" id="latest"></div></div>
+  </section>
+
   <section class="view" data-view="subs" aria-label="Subscriptions">
     <div class="box"><div class="head"><h2>Subscriptions</h2><button class="btn add" onclick="editSub()"><svg class="ic"><use href="#i-plus"/></svg>Add</button></div>
     <div id="subs"></div></div>
@@ -314,6 +355,7 @@ select.in option { background: var(--well); }
 
 <div class="dock">
 <nav class="tabs" id="tabs" aria-label="Sections">
+  <button data-tab="home" onclick="setTab('home')"><svg class="ic"><use href="#i-home"/></svg>Home</button>
   <button data-tab="entries" onclick="setTab('entries')"><svg class="ic"><use href="#i-entries"/></svg>Entries</button>
   <button data-tab="money" onclick="setTab('money')"><svg class="ic"><use href="#i-money"/></svg>Money</button>
   <button data-tab="subs" onclick="setTab('subs')"><svg class="ic"><use href="#i-Subscriptions"/></svg>Subs</button>
@@ -403,7 +445,7 @@ function ccShown(k){
 function chYear(d){S.yr+=d;render();}
 function setMo(m){S.mo=m;render();}
 function setTab(t){el('app').dataset.tab=t;el('app').scrollTop=0;rNav();}
-function addHere(){({entries:()=>editEntry(null,kind==='inc'),money:()=>editWallet(),subs:()=>editSub(),goals:()=>editGoal()})[el('app').dataset.tab]();}
+function addHere(){({home:()=>editEntry(null,false),entries:()=>editEntry(null,kind==='inc'),money:()=>editWallet(),subs:()=>editSub(),goals:()=>editGoal()})[el('app').dataset.tab]();}
 function setKind(k){kind=k;rTxns();}
 function setSort(k){if(sortKey===k)sortDir*=-1;else{sortKey=k;sortDir=1;}rTxns();}
 function setSubSort(k){subSortKey=k;rSubs();}
@@ -411,7 +453,7 @@ function setSubSort(k){subSortKey=k;rSubs();}
 let shownK='';
 function render(){
   if(!S.subs)S.subs=[]; if(!S.goals)S.goals=[]; if(!S.wallets)S.wallets=[];
-  rNav();rHero();rTxns();rCard();rWallets();rSubs();rGoals();
+  rNav();rHero();rTxns();rCard();rWallets();rSubs();rGoals();rHome();
   shownK=curK();
 }
 function rNav(){
@@ -422,8 +464,8 @@ function rNav(){
   const c=el('months').querySelector('[aria-current]'), n=el('months');
   n.scrollLeft=c.offsetLeft-n.offsetLeft-(n.clientWidth-c.offsetWidth)/2;
   const tab=el('app').dataset.tab;
-  el('tabs').style.setProperty('--i',['entries','money','subs','goals'].indexOf(tab));
-  el('fab').setAttribute('aria-label',{entries:'Add entry',money:'Add wallet',subs:'Add subscription',goals:'Add goal'}[tab]);
+  el('tabs').style.setProperty('--i',['home','entries','money','subs','goals'].indexOf(tab));
+  el('fab').setAttribute('aria-label',{home:'Add entry',entries:'Add entry',money:'Add wallet',subs:'Add subscription',goals:'Add goal'}[tab]);
   el('tabs').querySelectorAll('button').forEach(b=>b.dataset.tab===el('app').dataset.tab?b.setAttribute('aria-current','page'):b.removeAttribute('aria-current'));
 }
 
@@ -469,11 +511,36 @@ function nextDue(s){
   const t=today(), d=dayIn(t.getFullYear(),t.getMonth(),s.billingDay);
   return daysTo(d<t?dayIn(t.getFullYear(),t.getMonth()+1,s.billingDay):d);
 }
-function rFacts(){
+function payday(){
   // Payday is the 1st, or the Friday before when that falls on a weekend
   let pay; for(let i=0;!pay||pay<today();i++){pay=new Date(today().getFullYear(),today().getMonth()+i,1);while([0,6].includes(pay.getDay()))pay.setDate(pay.getDate()-1);}
-  const next=S.subs.filter(s=>!s.paused&&s.name).map(s=>({s,d:nextDue(s)})).filter(x=>x.d>=0).sort((a,b)=>a.d-b.d)[0];
-  el('facts').innerHTML=`<span><b>Payday</b>${cap(inDays(daysTo(pay)))}</span>${next?`<span><b>${esc(next.s.name)}</b>${cap(inDays(next.d))}</span>`:''}`;
+  return daysTo(pay);
+}
+function nextSub(){
+  return S.subs.filter(s=>!s.paused&&s.name).map(s=>({s,d:nextDue(s)})).filter(x=>x.d>=0).sort((a,b)=>a.d-b.d)[0];
+}
+function rFacts(){
+  const next=nextSub();
+  el('facts').innerHTML=`<span><b>Payday</b>${cap(inDays(payday()))}</span>${next?`<span><b>${esc(next.s.name)}</b>${cap(inDays(next.d))}</span>`:''}`;
+}
+
+// ── HOME ──
+function rHome(){
+  const {bal,avl}=ccShown(curK()), p=Math.min(100,S.ccLimit?bal/S.ccLimit*100:0), next=nextSub();
+  const at=k=>{const[m,y]=k.split('-');return +y*12+MS.indexOf(m);}, now=at(curK());
+  const goals=[...S.goals].sort((a,b)=>(at(b.st)<=now&&now<=at(b.en))-(at(a.st)<=now&&now<=at(a.en))); // goals running this month first
+  const big=n=>{const t=fmt(n);return `<span class="show${t.length>9?' long':''}">${t}</span>`;};
+  const box=(tab,title,body,cls='')=>`<button class="g${cls}" onclick="setTab('${tab}')"><span class="g-t">${title}</span>${body}</button>`;
+  el('glance').innerHTML=
+    box('money','Card available',big(avl)+`<span class="meter" style="--p:${p}%;--c:${p>=85?'var(--coral)':p>=65?'var(--amber)':'var(--lime)'}"></span><span class="g-s">${fmt(bal)} used</span>`,' dark')
+    +box('money','Total cash',big(sum(S.wallets))+`<span class="g-s">Payday ${inDays(payday())}</span>`)
+    +box('subs','Subscriptions',big(subsTotal())+`<span class="g-s${next&&next.d<=3?' warn':''}">${next?`${esc(next.s.name)} ${inDays(next.d)}`:'None due'}</span>`)
+    +box('goals',goals.length>2?`Goals, 2 of ${goals.length}`:'Goals',goals.length?goals.slice(0,2).map(g=>{
+      const {prog,pct}=gProg(g);
+      return `<span class="g-goal"><span><span class="g-n">${esc(g.nm)}</span><span class="num">${(prog/g.target*100).toFixed(0)}%</span></span><span class="meter" style="--p:${pct}%;--c:${pct>=100?'var(--lime)':'var(--white)'}"></span></span>`;
+    }).join(''):'<span class="g-s">None yet</span>');
+  const last=[...txnsK(curK())].sort((a,b)=>(b.date||'').localeCompare(a.date||'')).slice(0,5);
+  el('latest').innerHTML=last.length?last.map(t=>entryRow(t,t.isInc,true)).join(''):`<div class="empty">Nothing in ${MN[S.mo]} yet. Add the first entry with the plus button.</div>`;
 }
 
 // ── ENTRIES ──
@@ -493,10 +560,10 @@ function rTxns(){
   el('sorts').innerHTML='Sort'+[['date','Date'],['cat','Category'],['method','Payment']].map(([k,l])=>
     `<button onclick="setSort('${k}')" aria-pressed="${sortKey===k}" class="${sortKey===k&&sortDir<0?'up':''}">${l}${sortKey===k?icon('down'):''}</button>`).join('');
 }
-function entryRow(t,isInc){
+function entryRow(t,isInc,brief){
   return `<button class="row${isInc?' inc':''}${t.pending?' is-pend':''}" onclick="editEntry('${t.id}')">
     <span class="tile">${icon(isInc?'in':CATS.includes(t.category)?t.category:'Other')}</span>
-    <span><span class="nm">${esc(t.name)}</span><span class="meta">${t.date?`<span>${fmtDate(t.date)}</span>`:''}<span>${esc(t.category)}</span>${isInc?'':`<span>${esc(t.method)}</span>`}${t.isCCPayment?'<span>Card payment</span>':''}${t.pending?'<span class="flag">Pending</span>':''}</span></span>
+    <span><span class="nm">${esc(t.name)}</span><span class="meta">${t.date?`<span>${fmtDate(t.date)}</span>`:''}<span>${esc(t.category)}</span>${isInc||brief?'':`<span>${esc(t.method)}</span>`}${t.isCCPayment?'<span>Card payment</span>':''}${t.pending?'<span class="flag">Pending</span>':''}</span></span>
     <span class="amt num">${isInc?'+':''}${fmt(t.amount)}</span></button>`;
 }
 function editEntry(id,isInc,keep){
@@ -582,16 +649,20 @@ function subDueInfo(s){
   }
   return {n:daysTo(due),warn};
 }
-function rSubs(){
-  if(!S.subs.length){el('subs').innerHTML='<div class="empty">No subscriptions yet. Add one to see when it is due and what they cost each month.</div>';return;}
-  const at=s=>{const n=subDueInfo(s).n;return n<0?1e6+n:n;}; // already billed goes last
-  const by={name:(a,b)=>a.name.localeCompare(b.name),amount:(a,b)=>b.amount-a.amount,method:(a,b)=>a.method.localeCompare(b.method),due:(a,b)=>at(a)-at(b)||(a.billingDay||1)-(b.billingDay||1)}[subSortKey];
-  const all=[...S.subs].sort(by), on=all.filter(s=>!s.paused), off=all.filter(s=>s.paused), now=new Date();
-  const total=sum(on,s=>{
+// What this month's subscriptions add up to
+function subsTotal(){
+  const now=new Date();
+  return sum(S.subs.filter(s=>!s.paused),s=>{
     if(s.cycle==='monthly'||!['quarterly','annual'].includes(s.cycle))return s.amount;
     if(!s.renewalDate)return s.cycle==='quarterly'?s.amount/3:0;
     const d=parseDate(s.renewalDate);return d.getMonth()===now.getMonth()&&d.getFullYear()===now.getFullYear()?s.amount:0;
   });
+}
+function rSubs(){
+  if(!S.subs.length){el('subs').innerHTML='<div class="empty">No subscriptions yet. Add one to see when it is due and what they cost each month.</div>';return;}
+  const at=s=>{const n=subDueInfo(s).n;return n<0?1e6+n:n;}; // already billed goes last
+  const by={name:(a,b)=>a.name.localeCompare(b.name),amount:(a,b)=>b.amount-a.amount,method:(a,b)=>a.method.localeCompare(b.method),due:(a,b)=>at(a)-at(b)||(a.billingDay||1)-(b.billingDay||1)}[subSortKey];
+  const all=[...S.subs].sort(by), on=all.filter(s=>!s.paused), off=all.filter(s=>s.paused), total=subsTotal();
   const row=s=>{
     const {n,warn}=subDueInfo(s), due=s.paused?'Paused':n<0?'Billed':n===0?'Due today':n===1?'Due tomorrow':`Due in ${n} days`;
     return `<button class="row two${s.paused?' is-off':''}" onclick="editSub('${s.id}')"><span><span class="nm">${esc(s.name)}</span><span class="meta"><span class="${!s.paused&&n>=0&&n<=3?'warn':''}">${due}</span><span>${esc((s.cycle||'').replace(/^./,c=>c.toUpperCase()))}</span><span>${esc(s.method)}</span>${s.renewalDate?`<span>Renews ${fmtDate(s.renewalDate)}</span>`:''}${warn&&!s.paused?`<span class="warn">${warn}</span>`:''}${s.notes?`<span>${esc(s.notes)}</span>`:''}</span></span><span class="amt num">${fmt(s.amount)}</span></button>`;
